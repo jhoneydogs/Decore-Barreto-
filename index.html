@@ -214,10 +214,27 @@
     <script>
         let myChartInstance;
 
+        function updateClock() {
+            // Define as opções para formatação da data e hora em fuso horário de Brasília
+            const options = { 
+                year: 'numeric', 
+                month: 'long', 
+                day: 'numeric',
+                hour: 'numeric',
+                minute: 'numeric',
+                second: 'numeric',
+                timeZone: 'America/Sao_Paulo'
+            };
+            const formattedDateTime = new Intl.DateTimeFormat('pt-BR', options).format(new Date());
+            document.getElementById('currentDate').textContent = `Data e Hora: ${formattedDateTime} (Brasília)`;
+        }
+
         document.addEventListener('DOMContentLoaded', function () {
-            const today = new Date();
-            const options = { year: 'numeric', month: 'long', day: 'numeric' };
-            document.getElementById('currentDate').textContent = `Data: ${today.toLocaleDateString('pt-BR', options)}`;
+            const totalElement = document.getElementById('totalGeralValue');
+            
+            // Inicia o relógio e o mantém atualizado a cada segundo
+            updateClock();
+            setInterval(updateClock, 1000);
 
             const data = {
                 labels: ['Honorários', 'Taxas'],
@@ -269,34 +286,37 @@
             const ctx = document.getElementById('costsChart').getContext('2d');
             myChartInstance = new Chart(ctx, config);
 
-            document.getElementById('totalGeralValue').addEventListener('input', updateValues);
-            document.getElementById('totalGeralValue').addEventListener('blur', () => {
-                const totalElement = document.getElementById('totalGeralValue');
-                let rawValue = totalElement.textContent.replace(',', '.').trim();
+            // Real-time calculation on input without re-formatting the text
+            totalElement.addEventListener('input', () => {
+                let rawValue = totalElement.textContent.replace('.', '').replace(',', '.').trim();
+                let newTotal = parseFloat(rawValue);
+                if (!isNaN(newTotal) && newTotal > 0) {
+                    updateCalculations(newTotal);
+                }
+            });
+
+            // Final formatting and payment details update on blur
+            totalElement.addEventListener('blur', () => {
+                let rawValue = totalElement.textContent.replace('.', '').replace(',', '.').trim();
                 let newTotal = parseFloat(rawValue);
                 if (isNaN(newTotal) || newTotal <= 0) {
-                    newTotal = 1313.46;
+                    newTotal = 1313.46; // Resets to default if invalid
                 }
                 totalElement.textContent = newTotal.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                updateCalculations(newTotal);
                 selectPayment(document.querySelector('.payment-option.selected').id.replace('option-', ''));
             });
         });
 
+        // Function to format a number as currency
         function formatCurrency(value) {
             return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value);
         }
 
-        function updateValues() {
-            const totalElement = document.getElementById('totalGeralValue');
+        // Function to update the values and chart based on the total
+        function updateCalculations(newTotal) {
             const honorariosElement = document.getElementById('honorariosValue');
             const taxasElement = document.getElementById('taxasValue');
-
-            let rawValue = totalElement.textContent.replace(',', '.').trim();
-            let newTotal = parseFloat(rawValue);
-
-            if (isNaN(newTotal)) {
-                newTotal = 0;
-            }
 
             const originalTotal = 1313.46;
             const originalHonorarios = 978.23;
@@ -312,12 +332,6 @@
             
             myChartInstance.data.datasets[0].data = [newHonorarios, newTaxas];
             myChartInstance.update();
-            
-            const selectedOption = document.querySelector('.payment-option.selected');
-            if (selectedOption) {
-                const optionId = selectedOption.id.replace('option-', '');
-                selectPayment(optionId);
-            }
         }
 
         function selectPayment(option) {
@@ -326,7 +340,7 @@
             const optionParcelado = document.getElementById('option-parcelado');
             const totalElement = document.getElementById('totalGeralValue');
 
-            let rawValue = totalElement.textContent.replace(',', '.').trim();
+            let rawValue = totalElement.textContent.replace('.', '').replace(',', '.').trim();
             let totalValue = parseFloat(rawValue);
             
             optionVista.classList.remove('selected');
